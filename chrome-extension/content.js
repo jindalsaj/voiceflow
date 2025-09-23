@@ -607,34 +607,70 @@ class ArticleReader {
 
       // Extract content first
       const content = this.extractContentClientSide();
+      console.log('Extracted content length:', content ? content.length : 0);
+      console.log('Extracted content preview:', content ? content.substring(0, 200) + '...' : 'null');
+
       if (!content || content.trim().length === 0) {
         throw new Error('No readable content found on this page');
       }
 
-      // Generate summary
-      const summaryResponse = await this.sendMessageToBackground('summarizeText', {
-        text: content
-      });
+      if (content.length < 100) {
+        throw new Error('Content too short for meaningful summary');
+      }
 
-      if (!summaryResponse.success) {
-        throw new Error(summaryResponse.error || 'Failed to generate summary');
+      // Generate summary
+      console.log('Requesting summary for content...');
+      let summaryText = '';
+
+      try {
+        const summaryResponse = await this.sendMessageToBackground('summarizeText', {
+          text: content,
+          length: 'medium',
+          style: 'paragraph'
+        });
+
+        console.log('Summary response:', summaryResponse);
+
+        if (summaryResponse.success && summaryResponse.summary && summaryResponse.summary.trim().length > 0) {
+          summaryText = summaryResponse.summary;
+          console.log('Generated AI summary:', summaryText);
+        } else {
+          throw new Error('AI summary failed, using fallback');
+        }
+      } catch (summaryError) {
+        console.warn('AI summarization failed, using fallback method:', summaryError);
+
+        // Fallback: Create a simple summary from first few sentences
+        summaryText = this.createFallbackSummary(content);
+        console.log('Generated fallback summary:', summaryText);
+      }
+
+      if (!summaryText || summaryText.trim().length === 0) {
+        throw new Error('Both AI and fallback summary generation failed');
       }
 
       // Convert summary to speech
+      console.log('Converting summary to speech...');
       const ttsResponse = await this.sendMessageToBackground('convertToSpeech', {
-        text: summaryResponse.summary,
+        text: summaryText,
         summaryMode: true
       });
 
+      console.log('TTS response:', ttsResponse);
+
       if (!ttsResponse.success) {
         throw new Error(ttsResponse.error || 'Failed to convert summary to speech');
+      }
+
+      if (!ttsResponse.audioData) {
+        throw new Error('TTS conversion returned no audio data');
       }
 
       // Play the summary audio
       await this.playAudioData(ttsResponse.audioData, [{
         start: 0,
         end: ttsResponse.duration || 30,
-        text: summaryResponse.summary
+        text: summaryText
       }]);
 
       return { success: true, message: 'Summary reading started' };
@@ -847,6 +883,50 @@ class ArticleReader {
         rejectOnce(new Error(`Audio load failed: ${loadError.message}`));
       }
     });
+  }
+
+  // Create a simple fallback summary when AI summarization fails
+  createFallbackSummary(content) {
+    try {
+      // Split into sentences
+      const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 20);
+
+      if (sentences.length === 0) {
+        return content.substring(0, 300) + '...';
+      }
+
+      // Take first 3-5 sentences depending on length
+      let summary = '';
+      let sentenceCount = 0;
+      const maxLength = 500;
+
+      for (const sentence of sentences) {
+        const trimmedSentence = sentence.trim();
+        if (trimmedSentence.length > 10) {
+          if (summary.length + trimmedSentence.length > maxLength && sentenceCount >= 2) {
+            break;
+          }
+
+          summary += trimmedSentence + '. ';
+          sentenceCount++;
+
+          if (sentenceCount >= 5) {
+            break;
+          }
+        }
+      }
+
+      // Ensure we have some content
+      if (summary.trim().length < 50) {
+        summary = content.substring(0, 300) + '...';
+      }
+
+      return summary.trim();
+    } catch (error) {
+      console.error('Fallback summary creation error:', error);
+      // Last resort: just take first 300 characters
+      return content.substring(0, 300) + '...';
+    }
   }
 }
 

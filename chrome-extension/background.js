@@ -226,34 +226,72 @@ async function handleConvertToSpeech(data, sendResponse) {
 // Enhanced summarize text with new options
 async function handleSummarizeText(data, sendResponse) {
   try {
+    console.log('Summarizing text:', {
+      textLength: data.text ? data.text.length : 0,
+      textPreview: data.text ? data.text.substring(0, 100) + '...' : 'null'
+    });
+
+    if (!data.text || data.text.trim().length === 0) {
+      throw new Error('No text provided for summarization');
+    }
+
+    if (data.text.length < 100) {
+      throw new Error('Text too short for meaningful summarization');
+    }
+
+    // Check server health first
+    const isHealthy = await checkServerHealth();
+    if (!isHealthy) {
+      throw new Error('Backend server is not running. Please start the server with "npm run dev" in the backend directory.');
+    }
+
     const settings = await chrome.storage.sync.get([
       'summaryLength', 'summaryStyle', 'summaryFocus'
     ]);
+
+    const requestBody = {
+      text: data.text,
+      length: data.length || settings.summaryLength || 'medium',
+      style: data.style || settings.summaryStyle || 'paragraph',
+      focus: settings.summaryFocus || 'general'
+    };
+
+    console.log('Summary request:', requestBody);
 
     const response = await fetch(`${API_BASE_URL}/summarize`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        text: data.text,
-        length: settings.summaryLength || 'medium',
-        style: settings.summaryStyle || 'paragraph',
-        focus: settings.summaryFocus || 'general'
-      })
+      body: JSON.stringify(requestBody)
     });
 
+    console.log('Summary response status:', response.status);
+
     if (!response.ok) {
-      throw new Error(`API request failed: ${response.status}`);
+      const errorText = await response.text();
+      console.error('Summary API error:', errorText);
+      throw new Error(`Summary API error (${response.status}): ${errorText}`);
     }
 
     const result = await response.json();
-    sendResponse(result);
+    console.log('Summary result:', {
+      success: result.success,
+      hasSummary: !!result.summary,
+      summaryLength: result.summary ? result.summary.length : 0,
+      summaryPreview: result.summary ? result.summary.substring(0, 100) + '...' : 'null'
+    });
+
+    if (result.success && result.summary && result.summary.trim().length > 0) {
+      sendResponse(result);
+    } else {
+      throw new Error(result.error || 'Summary generation returned empty result');
+    }
   } catch (error) {
     console.error('Enhanced summarization error:', error);
     sendResponse({
       success: false,
-      error: 'Failed to summarize text',
+      error: `Failed to summarize text: ${error.message}`,
       message: error.message
     });
   }
