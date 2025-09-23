@@ -1,0 +1,278 @@
+// Background service worker for Article Reader extension
+
+const API_BASE_URL = 'http://localhost:3000/api';
+
+// Extension state management
+let extensionState = {
+  isPlaying: false,
+  currentTabId: null,
+  currentAudio: null,
+  currentSegments: [],
+  currentSegmentIndex: 0
+};
+
+// Install/update handler
+chrome.runtime.onInstalled.addListener((details) => {
+  console.log('Article Reader extension installed/updated:', details.reason);
+  
+  // Set default settings
+  chrome.storage.sync.set({
+    voice: 'aura-asteria-en',
+    speed: 1.0,
+    autoSummarize: true,
+    summaryLength: 'medium'
+  });
+});
+
+// Handle messages from content script and popup
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log('Background received message:', message);
+
+  switch (message.action) {
+    case 'extractContent':
+      handleExtractContent(message.data, sendResponse);
+      return true; // Keep message channel open for async response
+
+    case 'convertToSpeech':
+      handleConvertToSpeech(message.data, sendResponse);
+      return true;
+
+    case 'summarizeText':
+      handleSummarizeText(message.data, sendResponse);
+      return true;
+
+    case 'playAudio':
+      handlePlayAudio(message.data, sendResponse);
+      return true;
+
+    case 'pauseAudio':
+      handlePauseAudio(sendResponse);
+      return true;
+
+    case 'stopAudio':
+      handleStopAudio(sendResponse);
+      return true;
+
+    case 'getState':
+      sendResponse({ success: true, data: extensionState });
+      return false;
+
+    case 'updateSettings':
+      handleUpdateSettings(message.data, sendResponse);
+      return true;
+
+    default:
+      sendResponse({ success: false, error: 'Unknown action' });
+      return false;
+  }
+});
+
+// Extract content from webpage
+async function handleExtractContent(data, sendResponse) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/extract-content`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: data.url,
+        html: data.html
+      })
+    });
+
+    const result = await response.json();
+    sendResponse(result);
+  } catch (error) {
+    console.error('Content extraction error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to extract content',
+      message: error.message
+    });
+  }
+}
+
+// Convert text to speech
+async function handleConvertToSpeech(data, sendResponse) {
+  try {
+    const settings = await chrome.storage.sync.get(['voice', 'speed']);
+    
+    const response = await fetch(`${API_BASE_URL}/text-to-speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: data.text,
+        model: settings.voice || 'aura-asteria-en',
+        speed: settings.speed || 1.0,
+        encoding: 'mp3'
+      })
+    });
+
+    const result = await response.json();
+    
+    if (result.success) {
+      // Store audio data and segments for playback
+      extensionState.currentAudio = result.data.audioData;
+      extensionState.currentSegments = result.data.segments;
+      extensionState.currentSegmentIndex = 0;
+    }
+    
+    sendResponse(result);
+  } catch (error) {
+    console.error('TTS conversion error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to convert text to speech',
+      message: error.message
+    });
+  }
+}
+
+// Summarize text
+async function handleSummarizeText(data, sendResponse) {
+  try {
+    const settings = await chrome.storage.sync.get(['summaryLength']);
+    
+    const response = await fetch(`${API_BASE_URL}/summarize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: data.text,
+        length: settings.summaryLength || 'medium'
+      })
+    });
+
+    const result = await response.json();
+    sendResponse(result);
+  } catch (error) {
+    console.error('Summarization error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to summarize text',
+      message: error.message
+    });
+  }
+}
+
+// Play audio
+async function handlePlayAudio(data, sendResponse) {
+  try {
+    if (!extensionState.currentAudio) {
+      throw new Error('No audio data available');
+    }
+
+    // Send audio data to content script for playback
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tabs[0]) {
+      extensionState.currentTabId = tabs[0].id;
+      extensionState.isPlaying = true;
+
+      chrome.tabs.sendMessage(tabs[0].id, {
+        action: 'playAudio',
+        data: {
+          audioData: extensionState.currentAudio,
+          segments: extensionState.currentSegments,
+          startIndex: data.startIndex || 0
+        }
+      });
+    }
+
+    sendResponse({ success: true, data: { isPlaying: true } });
+  } catch (error) {
+    console.error('Play audio error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to play audio',
+      message: error.message
+    });
+  }
+}
+
+// Pause audio
+async function handlePauseAudio(sendResponse) {
+  try {
+    extensionState.isPlaying = false;
+
+    if (extensionState.currentTabId) {
+      chrome.tabs.sendMessage(extensionState.currentTabId, {
+        action: 'pauseAudio'
+      });
+    }
+
+    sendResponse({ success: true, data: { isPlaying: false } });
+  } catch (error) {
+    console.error('Pause audio error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to pause audio',
+      message: error.message
+    });
+  }
+}
+
+// Stop audio
+async function handleStopAudio(sendResponse) {
+  try {
+    extensionState.isPlaying = false;
+    extensionState.currentSegmentIndex = 0;
+
+    if (extensionState.currentTabId) {
+      chrome.tabs.sendMessage(extensionState.currentTabId, {
+        action: 'stopAudio'
+      });
+    }
+
+    sendResponse({ success: true, data: { isPlaying: false } });
+  } catch (error) {
+    console.error('Stop audio error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to stop audio',
+      message: error.message
+    });
+  }
+}
+
+// Update settings
+async function handleUpdateSettings(data, sendResponse) {
+  try {
+    await chrome.storage.sync.set(data);
+    sendResponse({ success: true, data: 'Settings updated' });
+  } catch (error) {
+    console.error('Update settings error:', error);
+    sendResponse({
+      success: false,
+      error: 'Failed to update settings',
+      message: error.message
+    });
+  }
+}
+
+// Handle tab updates (cleanup when tab is closed)
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (tabId === extensionState.currentTabId) {
+    extensionState.isPlaying = false;
+    extensionState.currentTabId = null;
+    extensionState.currentSegmentIndex = 0;
+  }
+});
+
+// Handle extension icon click (fallback if popup fails)
+chrome.action.onClicked.addListener(async (tab) => {
+  console.log('Extension icon clicked for tab:', tab.id);
+  
+  // Inject content script if not already present
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['content.js']
+    });
+  } catch (error) {
+    console.error('Failed to inject content script:', error);
+  }
+});

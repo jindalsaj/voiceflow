@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Article Reader - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <header class="options-header">
+      <h1>Article Reader Settings</h1>
+      <p>Customize your reading experience</p>
+    </header>
+
+    <main class="options-content">
+      <section class="settings-section">
+        <h2>Voice Settings</h2>
+        
+        <div class="setting-group">
+          <label for="voiceSelect">Preferred Voice</label>
+          <select id="voiceSelect" class="setting-input">
+            <option value="aura-asteria-en">Asteria (Female, English)</option>
+            <option value="aura-luna-en">Luna (Female, English)</option>
+            <option value="aura-stella-en">Stella (Female, English)</option>
+            <option value="aura-athena-en">Athena (Female, English)</option>
+            <option value="aura-hera-en">Hera (Female, English)</option>
+            <option value="aura-orion-en">Orion (Male, English)</option>
+            <option value="aura-arcas-en">Arcas (Male, English)</option>
+            <option value="aura-perseus-en">Perseus (Male, English)</option>
+            <option value="aura-angus-en">Angus (Male, English)</option>
+            <option value="aura-orpheus-en">Orpheus (Male, English)</option>
+            <option value="aura-helios-en">Helios (Male, English)</option>
+            <option value="aura-zeus-en">Zeus (Male, English)</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label for="speedRange">Reading Speed: <span id="speedValue">1.0x</span></label>
+          <input type="range" id="speedRange" class="setting-range" 
+                 min="0.5" max="2.0" step="0.1" value="1.0">
+          <div class="range-labels">
+            <span>0.5x</span>
+            <span>2.0x</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2>Content Settings</h2>
+        
+        <div class="setting-group">
+          <label for="summaryLength">Summary Length</label>
+          <select id="summaryLength" class="setting-input">
+            <option value="short">Short (1-2 sentences)</option>
+            <option value="medium" selected>Medium (3-5 sentences)</option>
+            <option value="long">Long (6-10 sentences)</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoSummarize" checked>
+            <span class="checkmark"></span>
+            Automatically generate summaries
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoHighlight" checked>
+            <span class="checkmark"></span>
+            Highlight text while reading
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2>Keyboard Shortcuts</h2>
+        
+        <div class="shortcuts-list">
+          <div class="shortcut-item">
+            <span class="shortcut-key">Ctrl + Shift + R</span>
+            <span class="shortcut-desc">Start/Stop reading</span>
+          </div>
+          <div class="shortcut-item">
+            <span class="shortcut-key">Space</span>
+            <span class="shortcut-desc">Play/Pause (when controls are visible)</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2>About</h2>
+        
+        <div class="about-content">
+          <p><strong>Article Reader</strong> - Convert any web article to speech with one click.</p>
+          <p>Version 1.0.0</p>
+          <p>Powered by Deepgram Aura TTS and Hugging Face AI.</p>
+          
+          <div class="about-links">
+            <a href="#" class="link-button">Privacy Policy</a>
+            <a href="#" class="link-button">Support</a>
+            <a href="#" class="link-button">Report Issue</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="options-footer">
+      <div class="save-status" id="saveStatus">Settings saved automatically</div>
+      <button class="reset-button" id="resetButton">Reset to Defaults</button>
+    </footer>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

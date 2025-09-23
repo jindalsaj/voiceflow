@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Article Reader - Text to Speech",
+  "version": "1.0.0",
+  "description": "Convert any web article to speech with one click. Smart content extraction and AI-powered summarization.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html"
+  },
+  "options_page": "options/options.html",
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*", "content.css"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

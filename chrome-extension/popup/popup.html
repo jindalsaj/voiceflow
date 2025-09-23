@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Article Reader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <div class="popup-header">
+      <div class="logo">
+        <span class="logo-icon">🔊</span>
+        <span class="logo-text">Article Reader</span>
+      </div>
+      <button class="settings-btn" id="settingsBtn" title="Settings">⚙️</button>
+    </div>
+
+    <!-- Main Content -->
+    <div class="popup-content">
+      <!-- Status Section -->
+      <div class="status-section">
+        <div class="status-indicator" id="statusIndicator">
+          <span class="status-dot"></span>
+          <span class="status-text" id="statusText">Ready to read</span>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="actions-section">
+        <button class="action-btn primary" id="startReadingBtn">
+          <span class="btn-icon">▶️</span>
+          <span class="btn-text">Start Reading</span>
+        </button>
+        
+        <div class="action-row">
+          <button class="action-btn secondary" id="pauseBtn" disabled>
+            <span class="btn-icon">⏸️</span>
+            <span class="btn-text">Pause</span>
+          </button>
+          <button class="action-btn secondary" id="stopBtn" disabled>
+            <span class="btn-icon">⏹️</span>
+            <span class="btn-text">Stop</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Article Info -->
+      <div class="article-section" id="articleSection" style="display: none;">
+        <div class="article-info">
+          <div class="article-title" id="articleTitle">Article Title</div>
+          <div class="article-meta">
+            <span class="reading-time" id="readingTime">5 min read</span>
+            <span class="word-count" id="wordCount">1,200 words</span>
+          </div>
+        </div>
+        
+        <div class="summary-section" id="summarySection" style="display: none;">
+          <div class="summary-header">
+            <span class="summary-title">Summary</span>
+            <button class="summary-toggle" id="summaryToggle">Show</button>
+          </div>
+          <div class="summary-content" id="summaryContent" style="display: none;">
+            <div class="summary-text" id="summaryText">Loading summary...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Voice Settings -->
+      <div class="settings-section" id="settingsSection" style="display: none;">
+        <div class="setting-group">
+          <label for="voiceSelect">Voice</label>
+          <select id="voiceSelect" class="setting-select">
+            <option value="aura-asteria-en">Asteria (Female)</option>
+            <option value="aura-luna-en">Luna (Female)</option>
+            <option value="aura-stella-en">Stella (Female)</option>
+            <option value="aura-orion-en">Orion (Male)</option>
+            <option value="aura-arcas-en">Arcas (Male)</option>
+            <option value="aura-perseus-en">Perseus (Male)</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label for="speedRange">Speed: <span id="speedValue">1.0x</span></label>
+          <input type="range" id="speedRange" class="setting-range" 
+                 min="0.5" max="2.0" step="0.1" value="1.0">
+        </div>
+
+        <div class="setting-group">
+          <label for="summaryLength">Summary Length</label>
+          <select id="summaryLength" class="setting-select">
+            <option value="short">Short</option>
+            <option value="medium" selected>Medium</option>
+            <option value="long">Long</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autoSummarize" checked>
+            <span class="checkmark"></span>
+            Auto-generate summary
+          </label>
+        </div>
+      </div>
+
+      <!-- Error Display -->
+      <div class="error-section" id="errorSection" style="display: none;">
+        <div class="error-content">
+          <div class="error-icon">⚠️</div>
+          <div class="error-message" id="errorMessage">Something went wrong</div>
+          <button class="error-close" id="errorClose">×</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="popup-footer">
+      <div class="shortcuts">
+        <span class="shortcut-text">Shortcut: Ctrl+Shift+R</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
