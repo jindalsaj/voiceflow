@@ -20,7 +20,10 @@ chrome.runtime.onInstalled.addListener((details) => {
     voice: 'aura-asteria-en',
     speed: 1.0,
     autoSummarize: true,
-    summaryLength: 'medium'
+    summaryLength: 'medium',
+    summaryStyle: 'paragraph',
+    summaryFocus: 'general',
+    saveProgress: true
   });
 });
 
@@ -56,6 +59,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'getState':
       sendResponse({ success: true, data: extensionState });
       return false;
+
+    case 'previewVoice':
+      handlePreviewVoice(message.data, sendResponse);
+      return true;
+
+    case 'resumeReading':
+      handleResumeReading(message.data, sendResponse);
+      return true;
+
+    case 'saveProgress':
+      handleSaveProgress(message.data, sendResponse);
+      return true;
 
     case 'updateSettings':
       handleUpdateSettings(message.data, sendResponse);
@@ -131,11 +146,13 @@ async function handleConvertToSpeech(data, sendResponse) {
   }
 }
 
-// Summarize text
+// Enhanced summarize text with new options
 async function handleSummarizeText(data, sendResponse) {
   try {
-    const settings = await chrome.storage.sync.get(['summaryLength']);
-    
+    const settings = await chrome.storage.sync.get([
+      'summaryLength', 'summaryStyle', 'summaryFocus'
+    ]);
+
     const response = await fetch(`${API_BASE_URL}/summarize`, {
       method: 'POST',
       headers: {
@@ -143,14 +160,20 @@ async function handleSummarizeText(data, sendResponse) {
       },
       body: JSON.stringify({
         text: data.text,
-        length: settings.summaryLength || 'medium'
+        length: settings.summaryLength || 'medium',
+        style: settings.summaryStyle || 'paragraph',
+        focus: settings.summaryFocus || 'general'
       })
     });
+
+    if (!response.ok) {
+      throw new Error(`API request failed: ${response.status}`);
+    }
 
     const result = await response.json();
     sendResponse(result);
   } catch (error) {
-    console.error('Summarization error:', error);
+    console.error('Enhanced summarization error:', error);
     sendResponse({
       success: false,
       error: 'Failed to summarize text',
@@ -261,6 +284,107 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     extensionState.currentSegmentIndex = 0;
   }
 });
+
+// Enhanced voice preview handler
+async function handlePreviewVoice(data, sendResponse) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/text-to-speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: data.text,
+        model: data.voice || 'aura-asteria-en',
+        encoding: 'mp3'
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`API request failed: ${response.status}`);
+    }
+
+    const result = await response.json();
+    sendResponse({ success: true, audioData: result.audioData });
+  } catch (error) {
+    console.error('Voice preview error:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
+// Resume reading handler
+async function handleResumeReading(data, sendResponse) {
+  try {
+    // Get current tab
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) {
+      throw new Error('No active tab found');
+    }
+
+    // Get saved progress
+    const progressKey = `progress_${hashUrl(tab.url)}`;
+    const result = await chrome.storage.local.get([progressKey]);
+    const progress = result[progressKey];
+
+    if (!progress) {
+      throw new Error('No saved progress found');
+    }
+
+    // Resume from saved position
+    extensionState.currentSegmentIndex = progress.segmentIndex || 0;
+    extensionState.currentTabId = tab.id;
+
+    // Send resume command to content script
+    await chrome.tabs.sendMessage(tab.id, {
+      action: 'resumeFromPosition',
+      position: progress.position,
+      segmentIndex: progress.segmentIndex
+    });
+
+    extensionState.isPlaying = true;
+    sendResponse({ success: true });
+  } catch (error) {
+    console.error('Resume reading error:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
+// Save progress handler
+async function handleSaveProgress(data, sendResponse) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) {
+      throw new Error('No active tab found');
+    }
+
+    const progressKey = `progress_${hashUrl(tab.url)}`;
+    const progressData = {
+      url: tab.url,
+      title: tab.title,
+      position: data.position,
+      segmentIndex: data.segmentIndex,
+      percentage: data.percentage,
+      timestamp: Date.now()
+    };
+
+    await chrome.storage.local.set({ [progressKey]: progressData });
+    sendResponse({ success: true });
+  } catch (error) {
+    console.error('Save progress error:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
+// Utility function to hash URLs
+function hashUrl(url) {
+  let hash = 0;
+  for (let i = 0; i < url.length; i++) {
+    const char = url.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash).toString();
+}
 
 // Handle extension icon click (fallback if popup fails)
 chrome.action.onClicked.addListener(async (tab) => {

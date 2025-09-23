@@ -38,6 +38,8 @@ export interface AudioSegment {
 export interface SummarizeRequest {
   text: string;
   length?: 'short' | 'medium' | 'long';
+  style?: 'bullet' | 'paragraph' | 'highlights';
+  focus?: 'general' | 'technical' | 'business' | 'academic';
 }
 
 export interface SummarizeResponse {
@@ -45,6 +47,10 @@ export interface SummarizeResponse {
   keyPoints: string[];
   originalLength: number;
   summaryLength: number;
+  readingTime: number; // estimated reading time in minutes
+  confidence: number; // AI confidence score 0-1
+  topics: string[]; // extracted topics/themes
+  sentiment?: 'positive' | 'negative' | 'neutral';
 }
 
 export interface ApiError {

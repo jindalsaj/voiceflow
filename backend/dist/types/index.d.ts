@@ -33,12 +33,18 @@ export interface AudioSegment {
 export interface SummarizeRequest {
     text: string;
     length?: 'short' | 'medium' | 'long';
+    style?: 'bullet' | 'paragraph' | 'highlights';
+    focus?: 'general' | 'technical' | 'business' | 'academic';
 }
 export interface SummarizeResponse {
     summary: string;
     keyPoints: string[];
     originalLength: number;
     summaryLength: number;
+    readingTime: number;
+    confidence: number;
+    topics: string[];
+    sentiment?: 'positive' | 'negative' | 'neutral';
 }
 export interface ApiError {
     error: string;

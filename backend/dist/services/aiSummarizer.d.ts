@@ -8,10 +8,17 @@ export declare class AISummarizerService {
     private generateSummary;
     private callHuggingFaceAPI;
     private callFallbackModel;
+    private formatAsBulletPoints;
+    private formatAsHighlights;
     private extractiveSummary;
     private getSummaryParameters;
     private chunkTextForSummarization;
     private extractKeyPoints;
+    private selectModelForFocus;
+    private analyzeSentiment;
+    private extractTopics;
+    private calculateConfidenceScore;
+    private combineChunkSummaries;
     private validateTextForSummarization;
 }
 export declare const getAISummarizerService: () => AISummarizerService;

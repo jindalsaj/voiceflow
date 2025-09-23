@@ -55,14 +55,42 @@
             <span class="word-count" id="wordCount">1,200 words</span>
           </div>
         </div>
-        
+
+        <!-- Reading Progress -->
+        <div class="progress-section" id="progressSection" style="display: none;">
+          <div class="progress-header">
+            <span class="progress-title">Reading Progress</span>
+            <span class="progress-percentage" id="progressPercentage">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-actions">
+            <button class="progress-btn" id="resumeBtn" style="display: none;">
+              <span class="btn-icon">⏯️</span>
+              <span class="btn-text">Resume</span>
+            </button>
+            <button class="progress-btn" id="restartBtn" style="display: none;">
+              <span class="btn-icon">🔄</span>
+              <span class="btn-text">Restart</span>
+            </button>
+          </div>
+        </div>
+
         <div class="summary-section" id="summarySection" style="display: none;">
           <div class="summary-header">
-            <span class="summary-title">Summary</span>
-            <button class="summary-toggle" id="summaryToggle">Show</button>
+            <span class="summary-title">AI Summary</span>
+            <div class="summary-controls">
+              <span class="summary-confidence" id="summaryConfidence"></span>
+              <button class="summary-toggle" id="summaryToggle">Show</button>
+            </div>
           </div>
           <div class="summary-content" id="summaryContent" style="display: none;">
             <div class="summary-text" id="summaryText">Loading summary...</div>
+            <div class="summary-meta" id="summaryMeta" style="display: none;">
+              <div class="summary-topics" id="summaryTopics"></div>
+              <div class="summary-sentiment" id="summarySentiment"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -71,28 +99,56 @@
       <div class="settings-section" id="settingsSection" style="display: none;">
         <div class="setting-group">
           <label for="voiceSelect">Voice</label>
-          <select id="voiceSelect" class="setting-select">
-            <option value="aura-asteria-en">Asteria (Female)</option>
-            <option value="aura-luna-en">Luna (Female)</option>
-            <option value="aura-stella-en">Stella (Female)</option>
-            <option value="aura-orion-en">Orion (Male)</option>
-            <option value="aura-arcas-en">Arcas (Male)</option>
-            <option value="aura-perseus-en">Perseus (Male)</option>
-          </select>
+          <div class="voice-selector">
+            <select id="voiceSelect" class="setting-select">
+              <option value="aura-asteria-en">Asteria (Female, Warm)</option>
+              <option value="aura-luna-en">Luna (Female, Calm)</option>
+              <option value="aura-stella-en">Stella (Female, Bright)</option>
+              <option value="aura-athena-en">Athena (Female, Professional)</option>
+              <option value="aura-hera-en">Hera (Female, Authoritative)</option>
+              <option value="aura-orion-en">Orion (Male, Deep)</option>
+              <option value="aura-arcas-en">Arcas (Male, Friendly)</option>
+              <option value="aura-perseus-en">Perseus (Male, Strong)</option>
+              <option value="aura-angus-en">Angus (Male, Mature)</option>
+              <option value="aura-orpheus-en">Orpheus (Male, Smooth)</option>
+              <option value="aura-helios-en">Helios (Male, Energetic)</option>
+              <option value="aura-zeus-en">Zeus (Male, Commanding)</option>
+            </select>
+            <button class="voice-preview-btn" id="voicePreviewBtn" title="Preview Voice">🔊</button>
+          </div>
         </div>
 
         <div class="setting-group">
           <label for="speedRange">Speed: <span id="speedValue">1.0x</span></label>
-          <input type="range" id="speedRange" class="setting-range" 
+          <input type="range" id="speedRange" class="setting-range"
                  min="0.5" max="2.0" step="0.1" value="1.0">
         </div>
 
         <div class="setting-group">
           <label for="summaryLength">Summary Length</label>
           <select id="summaryLength" class="setting-select">
-            <option value="short">Short</option>
-            <option value="medium" selected>Medium</option>
-            <option value="long">Long</option>
+            <option value="short">Short (Quick overview)</option>
+            <option value="medium" selected>Medium (Balanced)</option>
+            <option value="long">Long (Detailed)</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label for="summaryStyle">Summary Style</label>
+          <select id="summaryStyle" class="setting-select">
+            <option value="paragraph" selected>Paragraph</option>
+            <option value="bullet">Bullet Points</option>
+            <option value="highlights">Key Highlights</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label for="summaryFocus">Content Focus</label>
+          <select id="summaryFocus" class="setting-select">
+            <option value="general" selected>General</option>
+            <option value="technical">Technical</option>
+            <option value="business">Business</option>
+            <option value="academic">Academic</option>
           </select>
         </div>
 
@@ -101,6 +157,14 @@
             <input type="checkbox" id="autoSummarize" checked>
             <span class="checkmark"></span>
             Auto-generate summary
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="saveProgress" checked>
+            <span class="checkmark"></span>
+            Save reading progress
           </label>
         </div>
       </div>

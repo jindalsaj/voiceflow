@@ -9,7 +9,10 @@ class ArticleReader {
     this.highlightedElements = [];
     this.audioControls = null;
     this.isPlaying = false;
-    
+    this.progressTracker = null;
+    this.totalWords = 0;
+    this.wordsRead = 0;
+
     this.init();
   }
 
@@ -56,6 +59,14 @@ class ArticleReader {
 
       case 'extractContent':
         this.extractContent().then(sendResponse);
+        break;
+
+      case 'resumeFromPosition':
+        this.resumeFromPosition(message.position, message.segmentIndex).then(sendResponse);
+        break;
+
+      case 'updateProgress':
+        this.updateProgress(message.data).then(sendResponse);
         break;
 
       default:
@@ -452,6 +463,136 @@ class ArticleReader {
   sendMessageToBackground(action, data) {
     return new Promise((resolve) => {
       chrome.runtime.sendMessage({ action, data }, resolve);
+    });
+  }
+
+  // Enhanced progress tracking
+  async startProgressTracking() {
+    // Calculate total words for progress calculation
+    const content = this.extractTextContent();
+    this.totalWords = content.split(/\s+/).length;
+    this.wordsRead = 0;
+
+    // Start progress tracking interval
+    this.progressTracker = setInterval(() => {
+      this.trackReadingProgress();
+    }, 2000); // Update every 2 seconds
+  }
+
+  stopProgressTracking() {
+    if (this.progressTracker) {
+      clearInterval(this.progressTracker);
+      this.progressTracker = null;
+    }
+  }
+
+  async trackReadingProgress() {
+    if (!this.isPlaying || !this.currentSegments.length) return;
+
+    try {
+      // Calculate words read based on current segment
+      let wordsRead = 0;
+      for (let i = 0; i < this.currentSegmentIndex; i++) {
+        if (this.currentSegments[i]) {
+          wordsRead += this.currentSegments[i].text.split(/\s+/).length;
+        }
+      }
+
+      // Add partial progress from current segment if audio is playing
+      if (this.audioPlayer && !this.audioPlayer.paused) {
+        const currentSegment = this.currentSegments[this.currentSegmentIndex];
+        if (currentSegment) {
+          const segmentProgress = this.audioPlayer.currentTime / this.audioPlayer.duration;
+          const segmentWords = currentSegment.text.split(/\s+/).length;
+          wordsRead += Math.floor(segmentWords * segmentProgress);
+        }
+      }
+
+      this.wordsRead = wordsRead;
+      const percentage = Math.min((wordsRead / this.totalWords) * 100, 100);
+
+      // Save progress if enabled
+      const settings = await chrome.storage.sync.get(['saveProgress']);
+      if (settings.saveProgress !== false) {
+        await this.sendMessageToBackground('saveProgress', {
+          position: this.audioPlayer ? this.audioPlayer.currentTime : 0,
+          segmentIndex: this.currentSegmentIndex,
+          percentage: percentage,
+          wordsRead: wordsRead,
+          totalWords: this.totalWords
+        });
+      }
+    } catch (error) {
+      console.error('Progress tracking error:', error);
+    }
+  }
+
+  // Resume from saved position
+  async resumeFromPosition(position, segmentIndex) {
+    try {
+      this.currentSegmentIndex = segmentIndex || 0;
+
+      if (this.audioPlayer) {
+        this.audioPlayer.currentTime = position || 0;
+        await this.audioPlayer.play();
+        this.isPlaying = true;
+        this.startProgressTracking();
+
+        // Update UI
+        this.updateAudioControls();
+        this.highlightCurrentSegment();
+      }
+
+      return { success: true };
+    } catch (error) {
+      console.error('Resume from position error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // Update progress from external source
+  async updateProgress(data) {
+    try {
+      if (data.segmentIndex !== undefined) {
+        this.currentSegmentIndex = data.segmentIndex;
+      }
+
+      if (data.position !== undefined && this.audioPlayer) {
+        this.audioPlayer.currentTime = data.position;
+      }
+
+      return { success: true };
+    } catch (error) {
+      console.error('Update progress error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // Enhanced audio event handlers with progress tracking
+  setupAudioEventListeners() {
+    if (!this.audioPlayer) return;
+
+    this.audioPlayer.addEventListener('play', () => {
+      this.isPlaying = true;
+      this.startProgressTracking();
+    });
+
+    this.audioPlayer.addEventListener('pause', () => {
+      this.isPlaying = false;
+      this.stopProgressTracking();
+    });
+
+    this.audioPlayer.addEventListener('ended', () => {
+      this.isPlaying = false;
+      this.stopProgressTracking();
+      this.moveToNextSegment();
+    });
+
+    this.audioPlayer.addEventListener('timeupdate', () => {
+      // Update progress more frequently during playback
+      if (this.isPlaying) {
+        this.trackReadingProgress();
+      }
     });
   }
 }
