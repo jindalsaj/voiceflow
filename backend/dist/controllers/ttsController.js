@@ -14,6 +14,13 @@ class TTSController {
                 streaming: req.body.streaming || false
             };
             const result = await (0, textToSpeech_1.getTextToSpeechService)().convertTextToSpeech(request);
+            console.log('TTS Controller - Sending response:', {
+                success: true,
+                hasAudioData: !!result.audioData,
+                audioDataLength: result.audioData ? result.audioData.length : 0,
+                duration: result.duration,
+                segmentsCount: result.segments ? result.segments.length : 0
+            });
             res.json({
                 success: true,
                 data: result
@@ -35,6 +42,10 @@ class TTSController {
                 else if (error.message.includes('API key')) {
                     statusCode = 401;
                     errorType = 'Authentication failed';
+                }
+                else if (error.message.includes('payment required')) {
+                    statusCode = 402;
+                    errorType = 'Payment required';
                 }
             }
             res.status(statusCode).json({

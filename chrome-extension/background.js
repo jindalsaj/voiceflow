@@ -193,22 +193,23 @@ async function handleConvertToSpeech(data, sendResponse) {
     const result = await response.json();
     console.log('TTS result:', {
       success: result.success,
-      hasAudioData: !!result.audioData,
-      audioDataLength: result.audioData ? result.audioData.length : 0
+      hasData: !!result.data,
+      hasAudioData: !!(result.data && result.data.audioData),
+      audioDataLength: result.data && result.data.audioData ? result.data.audioData.length : 0
     });
 
-    if (result.success && result.audioData) {
+    if (result.success && result.data && result.data.audioData) {
       // Store audio data and segments for playback
-      extensionState.currentAudio = result.audioData;
-      extensionState.currentSegments = result.segments || [];
+      extensionState.currentAudio = result.data.audioData;
+      extensionState.currentSegments = result.data.segments || [];
       extensionState.currentSegmentIndex = 0;
 
       // Return the audio data directly for immediate playback
       sendResponse({
         success: true,
-        audioData: result.audioData,
-        segments: result.segments || [],
-        duration: result.duration
+        audioData: result.data.audioData,
+        segments: result.data.segments || [],
+        duration: result.data.duration
       });
     } else {
       throw new Error(result.error || 'TTS conversion failed - no audio data received');

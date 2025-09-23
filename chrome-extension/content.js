@@ -104,9 +104,16 @@ class ArticleReader {
       }
 
       // Play audio
+      console.log('TTS Result received in content script:', {
+        success: ttsResult.success,
+        hasAudioData: !!ttsResult.audioData,
+        audioDataLength: ttsResult.audioData ? ttsResult.audioData.length : 0,
+        segmentsCount: ttsResult.segments ? ttsResult.segments.length : 0
+      });
+
       await this.playAudio({
-        audioData: ttsResult.data.audioData,
-        segments: ttsResult.data.segments,
+        audioData: ttsResult.audioData,
+        segments: ttsResult.segments,
         startIndex: 0
       });
 
@@ -629,12 +636,19 @@ class ArticleReader {
           style: 'paragraph'
         });
 
-        console.log('Summary response:', summaryResponse);
+        console.log('Summary response:', {
+          success: summaryResponse.success,
+          hasSummary: !!summaryResponse.summary,
+          summaryLength: summaryResponse.summary ? summaryResponse.summary.length : 0,
+          error: summaryResponse.error,
+          fullResponse: summaryResponse
+        });
 
         if (summaryResponse.success && summaryResponse.summary && summaryResponse.summary.trim().length > 0) {
           summaryText = summaryResponse.summary;
-          console.log('Generated AI summary:', summaryText);
+          console.log('Generated AI summary:', summaryText.substring(0, 200) + '...');
         } else {
+          console.warn('AI summary failed:', summaryResponse.error || 'No summary in response');
           throw new Error('AI summary failed, using fallback');
         }
       } catch (summaryError) {
@@ -666,8 +680,9 @@ class ArticleReader {
         throw new Error('TTS conversion returned no audio data');
       }
 
-      // Play the summary audio
-      await this.playAudioData(ttsResponse.audioData, [{
+      // Play the summary audio using segments from TTS response
+      console.log('Using TTS segments for summary playback:', ttsResponse.segments?.length || 0);
+      await this.playAudioData(ttsResponse.audioData, ttsResponse.segments || [{
         start: 0,
         end: ttsResponse.duration || 30,
         text: summaryText

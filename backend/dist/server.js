@@ -12,7 +12,7 @@ const rateLimiter_1 = require("./middleware/rateLimiter");
 const api_1 = __importDefault(require("./routes/api"));
 require("./config/database");
 const app = (0, express_1.default)();
-const PORT = process.env.PORT || 3000;
+const PORT = parseInt(process.env.PORT || '3000', 10);
 app.use((0, helmet_1.default)());
 const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'];
 app.use((0, cors_1.default)({
@@ -60,10 +60,31 @@ app.use('*', (req, res) => {
         statusCode: 404
     });
 });
-app.listen(PORT, () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`📊 Health check: http://localhost:${PORT}/health`);
     console.log(`🔗 API base URL: http://localhost:${PORT}/api`);
+    console.log(`🌐 Server listening on all interfaces (0.0.0.0:${PORT})`);
+});
+server.on('error', (error) => {
+    console.error('❌ Server error:', error);
+    if (error.code === 'EADDRINUSE') {
+        console.error(`Port ${PORT} is already in use. Please kill the process using this port or use a different port.`);
+    }
+});
+process.on('SIGTERM', () => {
+    console.log('SIGTERM received, shutting down gracefully');
+    server.close(() => {
+        console.log('Server closed');
+        process.exit(0);
+    });
+});
+process.on('SIGINT', () => {
+    console.log('SIGINT received, shutting down gracefully');
+    server.close(() => {
+        console.log('Server closed');
+        process.exit(0);
+    });
 });
 exports.default = app;
 //# sourceMappingURL=server.js.map

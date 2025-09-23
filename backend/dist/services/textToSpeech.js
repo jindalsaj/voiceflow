@@ -12,12 +12,21 @@ class TextToSpeechService {
     constructor() {
         this.baseUrl = 'https://api.deepgram.com/v1/speak';
         this.apiKey = process.env.DEEPGRAM_API_KEY || '';
+        console.log('TextToSpeechService initializing...');
+        console.log('API Key present:', !!this.apiKey);
+        console.log('API Key length:', this.apiKey.length);
         if (!this.apiKey) {
-            throw new Error('DEEPGRAM_API_KEY environment variable is required');
+            console.warn('⚠️ DEEPGRAM_API_KEY environment variable is missing - TTS will fail at runtime');
+        }
+        else {
+            console.log('✅ TextToSpeechService initialized successfully');
         }
     }
     async convertTextToSpeech(request) {
         try {
+            if (!this.apiKey) {
+                throw new Error('DEEPGRAM_API_KEY environment variable is required but not set');
+            }
             const { text, model = 'aura-asteria-en', encoding = 'mp3', sample_rate = 24000, speed = 1.0, streaming = false } = request;
             if (!types_1.DEEPGRAM_VOICES[model]) {
                 throw new Error(`Invalid voice model: ${model}`);
@@ -42,12 +51,14 @@ class TextToSpeechService {
                 console.log('TTS cache hit for text hash:', textHash.substring(0, 8));
                 return cached;
             }
+            console.log('Calling Deepgram API for single text conversion...');
             const audioData = await this.callDeepgramAPI(text, {
                 model,
                 encoding,
                 sample_rate,
                 speed
             });
+            console.log('Deepgram API call successful, audio data length:', audioData.length);
             const duration = (0, helpers_1.calculateDuration)(text, speed);
             const segments = (0, helpers_1.createAudioSegments)(text, duration);
             const result = {
@@ -55,6 +66,11 @@ class TextToSpeechService {
                 duration,
                 segments
             };
+            console.log('TTS conversion complete:', {
+                audioDataLength: audioData.length,
+                duration,
+                segmentsCount: segments.length
+            });
             cache_1.cache.set(cacheKey, result);
             return result;
         }
@@ -108,7 +124,10 @@ class TextToSpeechService {
                     method: error.config?.method
                 });
                 if (error.response?.status === 401) {
-                    throw new Error('Invalid Deepgram API key');
+                    throw new Error('Invalid Deepgram API key - Authentication failed');
+                }
+                if (error.response?.status === 402) {
+                    throw new Error('Deepgram API payment required - Please check your account balance and billing information');
                 }
                 if (error.response?.status === 400) {
                     const errorData = error.response?.data;
@@ -197,9 +216,17 @@ class TextToSpeechService {
         const firstChunk = chunks[0];
         console.log(`Processing first chunk only (${firstChunk.length} chars) to avoid payload size limits`);
         try {
+            console.log('Calling Deepgram API for first chunk...');
             const audioData = await this.callDeepgramAPI(firstChunk, options);
+            console.log('Deepgram API call successful, audio data length:', audioData.length);
             const duration = (0, helpers_1.calculateDuration)(firstChunk, options.speed);
             const segments = (0, helpers_1.createAudioSegments)(firstChunk, duration);
+            console.log('TTS chunk processing complete:', {
+                audioDataLength: audioData.length,
+                duration,
+                segmentsCount: segments.length,
+                totalChunks: chunks.length
+            });
             return {
                 audioData,
                 duration,
@@ -217,7 +244,15 @@ exports.TextToSpeechService = TextToSpeechService;
 let _textToSpeechService = null;
 const getTextToSpeechService = () => {
     if (!_textToSpeechService) {
-        _textToSpeechService = new TextToSpeechService();
+        console.log('Creating new TextToSpeechService instance...');
+        try {
+            _textToSpeechService = new TextToSpeechService();
+            console.log('✅ TextToSpeechService instance created successfully');
+        }
+        catch (error) {
+            console.error('❌ Failed to create TextToSpeechService:', error);
+            throw error;
+        }
     }
     return _textToSpeechService;
 };
