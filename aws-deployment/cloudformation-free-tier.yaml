@@ -6,7 +6,7 @@ Parameters:
     Type: AWS::EC2::KeyPair::KeyName
     Description: EC2 Key Pair for SSH access
     Default: article-reader-key
-  
+
   DBUsername:
     Type: String
     Description: Database username
@@ -14,7 +14,7 @@ Parameters:
     MinLength: 1
     MaxLength: 16
     AllowedPattern: '[a-zA-Z][a-zA-Z0-9]*'
-  
+
   DBPassword:
     Type: String
     Description: Database password
@@ -23,6 +23,15 @@ Parameters:
     MaxLength: 41
     AllowedPattern: '[a-zA-Z0-9!@#$%^&*()_+=-]*'
     ConstraintDescription: Must contain only alphanumeric characters and common special characters
+
+Mappings:
+  RegionMap:
+    us-east-1:
+      AMI: ami-0abcdef1234567890
+    us-west-2:
+      AMI: ami-0abcdef1234567890
+    eu-west-1:
+      AMI: ami-0abcdef1234567890
 
 Resources:
   # VPC and Networking
@@ -200,7 +209,7 @@ Resources:
   WebServerInstance:
     Type: AWS::EC2::Instance
     Properties:
-      ImageId: ami-0c02fb55956c7d316  # Amazon Linux 2 AMI (us-east-1)
+      ImageId: !FindInMap [RegionMap, !Ref 'AWS::Region', AMI]
       InstanceType: t2.micro  # Free tier eligible
       KeyName: !Ref KeyName
       SecurityGroupIds:

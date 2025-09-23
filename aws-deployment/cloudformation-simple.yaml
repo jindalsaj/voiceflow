@@ -1,0 +1,171 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Article Reader Backend - Simple AWS Free Tier Deployment'
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: EC2 Key Pair for SSH access
+    Default: article-reader-key
+  
+  DBPassword:
+    Type: String
+    Description: Database password
+    NoEcho: true
+    MinLength: 8
+    MaxLength: 41
+    Default: SecurePassword123
+
+Resources:
+  # VPC
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: ArticleReader-VPC
+
+  # Internet Gateway
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: ArticleReader-IGW
+
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref VPC
+      InternetGatewayId: !Ref InternetGateway
+
+  # Public Subnet
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: ArticleReader-Public
+
+  # Route Table
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: ArticleReader-Public-RT
+
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachGateway
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+
+  # Security Group
+  WebServerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for Article Reader web server
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 3000
+          ToPort: 3000
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: ArticleReader-WebServer-SG
+
+  # EC2 Instance
+  WebServerInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-0c02fb55956c7d316  # Amazon Linux 2 AMI (us-east-1)
+      InstanceType: t2.micro
+      KeyName: !Ref KeyName
+      SecurityGroupIds:
+        - !Ref WebServerSecurityGroup
+      SubnetId: !Ref PublicSubnet
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          yum update -y
+          
+          # Install Node.js 18
+          curl -fsSL https://rpm.nodesource.com/setup_18.x | bash -
+          yum install -y nodejs git
+          
+          # Install SQLite (for local database)
+          yum install -y sqlite
+          
+          # Create app directory
+          mkdir -p /opt/article-reader
+          chown ec2-user:ec2-user /opt/article-reader
+          
+          # Create systemd service
+          cat > /etc/systemd/system/article-reader.service << 'EOF'
+          [Unit]
+          Description=Article Reader Backend
+          After=network.target
+          
+          [Service]
+          Type=simple
+          User=ec2-user
+          WorkingDirectory=/opt/article-reader/backend
+          Environment=NODE_ENV=production
+          Environment=PORT=3000
+          Environment=DATABASE_URL=sqlite:///opt/article-reader/backend/database.sqlite
+          Environment=DEEPGRAM_API_KEY=b67e54d767bda37df1d2c240ab70ac85bf48d838
+          Environment=ALLOWED_ORIGINS=chrome-extension://,http://localhost:3000
+          ExecStart=/usr/bin/node dist/server.js
+          Restart=always
+          RestartSec=10
+          
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          
+          systemctl daemon-reload
+          systemctl enable article-reader
+          
+      Tags:
+        - Key: Name
+          Value: ArticleReader-WebServer
+
+Outputs:
+  WebServerPublicIP:
+    Description: Public IP address of the web server
+    Value: !GetAtt WebServerInstance.PublicIp
+    Export:
+      Name: !Sub "${AWS::StackName}-WebServerIP"
+
+  ApplicationURL:
+    Description: URL to access the application
+    Value: !Sub "http://${WebServerInstance.PublicIp}:3000"
+    Export:
+      Name: !Sub "${AWS::StackName}-ApplicationURL"
+
+  SSHCommand:
+    Description: SSH command to connect to the server
+    Value: !Sub "ssh -i ${KeyName}.pem ec2-user@${WebServerInstance.PublicIp}"
+    Export:
+      Name: !Sub "${AWS::StackName}-SSHCommand"
