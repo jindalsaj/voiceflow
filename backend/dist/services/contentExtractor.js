@@ -229,10 +229,87 @@ class ContentExtractorService {
         return undefined;
     }
     cleanContent(content) {
-        return (0, helpers_1.sanitizeText)(content)
+        let cleaned = (0, helpers_1.sanitizeText)(content);
+        cleaned = this.removeMetadataPatterns(cleaned);
+        return cleaned
             .replace(/\n\s*\n\s*\n/g, '\n\n')
             .replace(/\t+/g, ' ')
             .trim();
+    }
+    removeMetadataPatterns(content) {
+        const lines = content.split('\n');
+        const filteredLines = [];
+        for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (!trimmedLine) {
+                filteredLines.push('');
+                continue;
+            }
+            if (this.isMetadataLine(trimmedLine)) {
+                continue;
+            }
+            filteredLines.push(line);
+        }
+        return filteredLines.join('\n');
+    }
+    isMetadataLine(line) {
+        const lowerLine = line.toLowerCase();
+        const datePatterns = [
+            /^\s*(published|posted|updated|created|modified|last updated|date)[\s:]*\d+/i,
+            /^\s*\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/,
+            /^\s*(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}/i,
+            /^\s*\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}/i,
+            /^\s*\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/,
+            /^\s*\w+,?\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}/i
+        ];
+        const authorPatterns = [
+            /^\s*by\s+[\w\s]+$/i,
+            /^\s*author[\s:]+[\w\s]+$/i,
+            /^\s*written by\s+[\w\s]+$/i,
+            /^\s*posted by\s+[\w\s]+$/i
+        ];
+        const timePatterns = [
+            /^\s*\d+\s+(min|minute|minutes|hour|hours)\s+(read|reading|ago)$/i,
+            /^\s*reading time[\s:]*\d+/i,
+            /^\s*\d+\s+(min|minute|minutes)\s+read$/i
+        ];
+        const socialPatterns = [
+            /^\s*(share|tweet|like|follow|subscribe|comment|comments)[\s:]*$/i,
+            /^\s*(facebook|twitter|linkedin|instagram|youtube|tiktok|pinterest)[\s:]*$/i,
+            /^\s*\d+\s+(shares|likes|comments|views)$/i
+        ];
+        const uiPatterns = [
+            /^\s*(home|menu|search|login|register|sign up|sign in|logout)[\s:]*$/i,
+            /^\s*(next|previous|back|continue|read more|show more|load more)[\s:]*$/i,
+            /^\s*(tags|categories|related|popular|trending)[\s:]*$/i,
+            /^\s*advertisement$/i,
+            /^\s*sponsored content$/i
+        ];
+        const legalPatterns = [
+            /^\s*(copyright|©|\(c\))\s+\d{4}/i,
+            /^\s*all rights reserved/i,
+            /^\s*(privacy policy|terms of service|cookie policy)/i
+        ];
+        const allPatterns = [
+            ...datePatterns,
+            ...authorPatterns,
+            ...timePatterns,
+            ...socialPatterns,
+            ...uiPatterns,
+            ...legalPatterns
+        ];
+        for (const pattern of allPatterns) {
+            if (pattern.test(line)) {
+                return true;
+            }
+        }
+        if (line.length < 10 && !/[.!?]$/.test(line)) {
+            return true;
+        }
+        if (/^[\d\s\-\/\.\,\:]+$/.test(line) && line.length < 20) {
+            return true;
+        }
+        return false;
     }
     cleanTitle(title) {
         return title

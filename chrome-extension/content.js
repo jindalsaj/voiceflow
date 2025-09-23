@@ -69,6 +69,10 @@ class ArticleReader {
         this.updateProgress(message.data).then(sendResponse);
         break;
 
+      case 'readSummaryOnly':
+        this.readSummaryOnly().then(sendResponse);
+        break;
+
       default:
         sendResponse({ success: false, error: 'Unknown action' });
     }
@@ -593,6 +597,151 @@ class ArticleReader {
       if (this.isPlaying) {
         this.trackReadingProgress();
       }
+    });
+  }
+
+  // Read summary only functionality
+  async readSummaryOnly() {
+    try {
+      console.log('Starting summary-only reading...');
+
+      // Extract content first
+      const content = this.extractTextContent();
+      if (!content || content.trim().length === 0) {
+        throw new Error('No readable content found on this page');
+      }
+
+      // Generate summary
+      const summaryResponse = await this.sendMessageToBackground('summarizeText', {
+        text: content
+      });
+
+      if (!summaryResponse.success) {
+        throw new Error(summaryResponse.error || 'Failed to generate summary');
+      }
+
+      // Convert summary to speech
+      const ttsResponse = await this.sendMessageToBackground('convertToSpeech', {
+        text: summaryResponse.summary,
+        summaryMode: true
+      });
+
+      if (!ttsResponse.success) {
+        throw new Error(ttsResponse.error || 'Failed to convert summary to speech');
+      }
+
+      // Play the summary audio
+      await this.playAudioData(ttsResponse.audioData, [{
+        start: 0,
+        end: ttsResponse.duration || 30,
+        text: summaryResponse.summary
+      }]);
+
+      return { success: true, message: 'Summary reading started' };
+    } catch (error) {
+      console.error('Read summary only error:', error);
+      this.showError(`Summary reading failed: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // Enhanced audio playback with better error handling
+  async playAudioData(audioData, segments = []) {
+    try {
+      console.log('Playing audio data, segments:', segments.length);
+
+      if (!audioData) {
+        throw new Error('No audio data provided');
+      }
+
+      // Validate audio data format
+      if (typeof audioData !== 'string' || audioData.length === 0) {
+        throw new Error('Invalid audio data format');
+      }
+
+      // Create audio element with enhanced error handling
+      this.audioPlayer = new Audio();
+
+      // Set up error handling before setting source
+      this.audioPlayer.addEventListener('error', (e) => {
+        console.error('Audio element error:', e);
+        const error = this.audioPlayer.error;
+        let errorMessage = 'Audio playback failed';
+
+        if (error) {
+          switch (error.code) {
+            case error.MEDIA_ERR_ABORTED:
+              errorMessage = 'Audio playback was aborted';
+              break;
+            case error.MEDIA_ERR_NETWORK:
+              errorMessage = 'Network error during audio playback';
+              break;
+            case error.MEDIA_ERR_DECODE:
+              errorMessage = 'Audio decoding error';
+              break;
+            case error.MEDIA_ERR_SRC_NOT_SUPPORTED:
+              errorMessage = 'Audio format not supported';
+              break;
+            default:
+              errorMessage = `Audio error: ${error.message || 'Unknown error'}`;
+          }
+        }
+
+        this.showError(errorMessage);
+      });
+
+      // Set audio source
+      this.audioPlayer.src = `data:audio/mpeg;base64,${audioData}`;
+
+      this.currentSegments = segments;
+      this.currentSegmentIndex = 0;
+      this.totalWords = segments.reduce((total, segment) => {
+        return total + (segment.text ? segment.text.split(/\s+/).length : 0);
+      }, 0);
+
+      // Setup event listeners
+      this.setupAudioEventListeners();
+
+      // Load and play with timeout
+      await this.playWithTimeout();
+
+      console.log('Audio playback started successfully');
+    } catch (error) {
+      console.error('Audio playback error:', error);
+      this.showError(`Audio playback failed: ${error.message}`);
+      throw error;
+    }
+  }
+
+  // Play audio with timeout to prevent hanging
+  async playWithTimeout(timeoutMs = 10000) {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Audio playback timeout'));
+      }, timeoutMs);
+
+      const onCanPlay = () => {
+        clearTimeout(timeout);
+        this.audioPlayer.removeEventListener('canplay', onCanPlay);
+        this.audioPlayer.removeEventListener('error', onError);
+
+        this.audioPlayer.play()
+          .then(resolve)
+          .catch(reject);
+      };
+
+      const onError = (e) => {
+        clearTimeout(timeout);
+        this.audioPlayer.removeEventListener('canplay', onCanPlay);
+        this.audioPlayer.removeEventListener('error', onError);
+        reject(new Error('Audio loading failed'));
+      };
+
+      this.audioPlayer.addEventListener('canplay', onCanPlay);
+      this.audioPlayer.addEventListener('error', onError);
+
+      // Start loading
+      this.audioPlayer.load();
     });
   }
 }

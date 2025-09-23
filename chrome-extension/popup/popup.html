@@ -29,11 +29,17 @@
 
       <!-- Quick Actions -->
       <div class="actions-section">
-        <button class="action-btn primary" id="startReadingBtn">
-          <span class="btn-icon">▶️</span>
-          <span class="btn-text">Start Reading</span>
-        </button>
-        
+        <div class="reading-options">
+          <button class="action-btn primary" id="startReadingBtn">
+            <span class="btn-icon">▶️</span>
+            <span class="btn-text">Read Full Article</span>
+          </button>
+          <button class="action-btn secondary" id="readSummaryBtn">
+            <span class="btn-icon">📄</span>
+            <span class="btn-text">Read Summary Only</span>
+          </button>
+        </div>
+
         <div class="action-row">
           <button class="action-btn secondary" id="pauseBtn" disabled>
             <span class="btn-icon">⏸️</span>
@@ -96,7 +102,7 @@
       </div>
 
       <!-- Voice Settings -->
-      <div class="settings-section" id="settingsSection" style="display: none;">
+      <div class="settings-section" id="settingsSection">
         <div class="setting-group">
           <label for="voiceSelect">Voice</label>
           <div class="voice-selector">

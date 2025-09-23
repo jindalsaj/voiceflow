@@ -110,6 +110,13 @@ body {
   margin-bottom: 20px;
 }
 
+.reading-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .action-btn {
   display: flex;
   align-items: center;

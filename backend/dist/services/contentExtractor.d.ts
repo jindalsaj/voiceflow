@@ -10,6 +10,8 @@ export declare class ContentExtractorService {
     private extractAuthor;
     private extractPublishedDate;
     private cleanContent;
+    private removeMetadataPatterns;
+    private isMetadataLine;
     private cleanTitle;
 }
 export declare const getContentExtractorService: () => ContentExtractorService;

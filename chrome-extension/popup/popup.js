@@ -34,6 +34,10 @@ class PopupController {
       this.startReading();
     });
 
+    document.getElementById('readSummaryBtn').addEventListener('click', () => {
+      this.readSummaryOnly();
+    });
+
     document.getElementById('pauseBtn').addEventListener('click', () => {
       this.pauseReading();
     });
@@ -230,6 +234,37 @@ class PopupController {
       this.hideLoading();
     } catch (error) {
       console.error('Start reading error:', error);
+      this.hideLoading();
+      this.showError(error.message);
+    }
+  }
+
+  async readSummaryOnly() {
+    try {
+      this.showLoading('Generating and reading summary...');
+
+      // Get current tab
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tabs[0]) {
+        throw new Error('No active tab found');
+      }
+
+      // Send message to content script to read summary only
+      const response = await chrome.tabs.sendMessage(tabs[0].id, {
+        action: 'readSummaryOnly'
+      });
+
+      if (response && response.success) {
+        this.currentState.isPlaying = true;
+        this.updateUI();
+        this.updateStatusText('Reading summary...');
+      } else {
+        throw new Error(response?.error || 'Failed to read summary');
+      }
+
+      this.hideLoading();
+    } catch (error) {
+      console.error('Read summary error:', error);
       this.hideLoading();
       this.showError(error.message);
     }

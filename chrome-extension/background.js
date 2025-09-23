@@ -72,6 +72,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handleSaveProgress(message.data, sendResponse);
       return true;
 
+    case 'readSummaryOnly':
+      handleReadSummaryOnly(message.data, sendResponse);
+      return true;
+
     case 'updateSettings':
       handleUpdateSettings(message.data, sendResponse);
       return true;
@@ -371,6 +375,26 @@ async function handleSaveProgress(data, sendResponse) {
     sendResponse({ success: true });
   } catch (error) {
     console.error('Save progress error:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
+// Read summary only handler
+async function handleReadSummaryOnly(data, sendResponse) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) {
+      throw new Error('No active tab found');
+    }
+
+    // Send message to content script to read summary only
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      action: 'readSummaryOnly'
+    });
+
+    sendResponse(response);
+  } catch (error) {
+    console.error('Read summary only error:', error);
     sendResponse({ success: false, error: error.message });
   }
 }

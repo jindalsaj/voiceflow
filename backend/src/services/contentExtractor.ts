@@ -275,10 +275,120 @@ export class ContentExtractorService {
   }
 
   private cleanContent(content: string): string {
-    return sanitizeText(content)
+    let cleaned = sanitizeText(content);
+
+    // Remove common metadata patterns
+    cleaned = this.removeMetadataPatterns(cleaned);
+
+    return cleaned
       .replace(/\n\s*\n\s*\n/g, '\n\n') // Remove excessive line breaks
       .replace(/\t+/g, ' ') // Replace tabs with spaces
       .trim();
+  }
+
+  private removeMetadataPatterns(content: string): string {
+    // Split into lines for processing
+    const lines = content.split('\n');
+    const filteredLines: string[] = [];
+
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+
+      // Skip empty lines
+      if (!trimmedLine) {
+        filteredLines.push('');
+        continue;
+      }
+
+      // Skip lines that are likely metadata
+      if (this.isMetadataLine(trimmedLine)) {
+        continue;
+      }
+
+      filteredLines.push(line);
+    }
+
+    return filteredLines.join('\n');
+  }
+
+  private isMetadataLine(line: string): boolean {
+    const lowerLine = line.toLowerCase();
+
+    // Date patterns (various formats)
+    const datePatterns = [
+      /^\s*(published|posted|updated|created|modified|last updated|date)[\s:]*\d+/i,
+      /^\s*\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/,
+      /^\s*(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}/i,
+      /^\s*\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4}/i,
+      /^\s*\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/,
+      /^\s*\w+,?\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}/i
+    ];
+
+    // Author patterns
+    const authorPatterns = [
+      /^\s*by\s+[\w\s]+$/i,
+      /^\s*author[\s:]+[\w\s]+$/i,
+      /^\s*written by\s+[\w\s]+$/i,
+      /^\s*posted by\s+[\w\s]+$/i
+    ];
+
+    // Time/reading patterns
+    const timePatterns = [
+      /^\s*\d+\s+(min|minute|minutes|hour|hours)\s+(read|reading|ago)$/i,
+      /^\s*reading time[\s:]*\d+/i,
+      /^\s*\d+\s+(min|minute|minutes)\s+read$/i
+    ];
+
+    // Social/sharing patterns
+    const socialPatterns = [
+      /^\s*(share|tweet|like|follow|subscribe|comment|comments)[\s:]*$/i,
+      /^\s*(facebook|twitter|linkedin|instagram|youtube|tiktok|pinterest)[\s:]*$/i,
+      /^\s*\d+\s+(shares|likes|comments|views)$/i
+    ];
+
+    // Navigation/UI patterns
+    const uiPatterns = [
+      /^\s*(home|menu|search|login|register|sign up|sign in|logout)[\s:]*$/i,
+      /^\s*(next|previous|back|continue|read more|show more|load more)[\s:]*$/i,
+      /^\s*(tags|categories|related|popular|trending)[\s:]*$/i,
+      /^\s*advertisement$/i,
+      /^\s*sponsored content$/i
+    ];
+
+    // Copyright/legal patterns
+    const legalPatterns = [
+      /^\s*(copyright|©|\(c\))\s+\d{4}/i,
+      /^\s*all rights reserved/i,
+      /^\s*(privacy policy|terms of service|cookie policy)/i
+    ];
+
+    // Check all patterns
+    const allPatterns = [
+      ...datePatterns,
+      ...authorPatterns,
+      ...timePatterns,
+      ...socialPatterns,
+      ...uiPatterns,
+      ...legalPatterns
+    ];
+
+    for (const pattern of allPatterns) {
+      if (pattern.test(line)) {
+        return true;
+      }
+    }
+
+    // Skip very short lines that are likely navigation or metadata
+    if (line.length < 10 && !/[.!?]$/.test(line)) {
+      return true;
+    }
+
+    // Skip lines that are mostly numbers or special characters
+    if (/^[\d\s\-\/\.\,\:]+$/.test(line) && line.length < 20) {
+      return true;
+    }
+
+    return false;
   }
 
   private cleanTitle(title: string): string {
